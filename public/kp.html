@@ -1,0 +1,158 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分享卡片</title>
+    <style>
+        [hidden] {
+            display: none !important;
+        }
+
+        body {
+            margin: 0;
+            background: #fff;
+            color: #333;
+            font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+        }
+
+        .wrap {
+            padding: 20px;
+        }
+
+        .card {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 15px;
+            background: #f7f7f7;
+            border-radius: 12px;
+        }
+
+        .card img {
+            flex-shrink: 0;
+            width: 60px;
+            height: 60px;
+            background: #e8e9eb;
+            border-radius: 12px;
+            object-fit: cover;
+        }
+
+        .info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .info h3 {
+            margin: 0 0 8px;
+            overflow: hidden;
+            font-size: 18px;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .info p {
+            margin: 0;
+            overflow: hidden;
+            color: #777;
+            font-size: 14px;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .btn {
+            width: 100%;
+            height: 48px;
+            margin-top: 15px;
+            background: #1e9fff;
+            color: #fff;
+            font-size: 16px;
+            font-weight: bold;
+            border: 0;
+            border-radius: 12px;
+        }
+
+        .tip {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            color: #777;
+            font-size: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div id="tip" class="tip" hidden></div>
+
+    <div id="card" class="wrap" hidden>
+        <div class="card">
+            <img id="icon" alt="">
+            <div class="info">
+                <h3 id="title"></h3>
+                <p id="desc"></p>
+            </div>
+        </div>
+        <button id="btn" class="btn" type="button">立即分享卡片</button>
+    </div>
+
+    <script src="https://lf3-cdn-tos.douyinstatic.com/obj/magic-cn/gecko/offline/douyin/magic_eco/magic-public/bridge-aweme-1.4.6-production.umd.js" crossorigin="anonymous"></script>
+    <script>
+        (async () => {
+            const API = 'https://open.huoke.xin';
+            const code = new URLSearchParams(location.search).get('code');
+            const $ = (id) => document.getElementById(id);
+
+            const fail = (msg) => {
+                $('tip').textContent = msg;
+                $('tip').hidden = false;
+            };
+
+            if (!code) return fail('网址不正确');
+
+            const res = await fetch(`${API}/api/share/card?code=${encodeURIComponent(code)}`)
+                .then((r) => r.json())
+                .catch(() => null);
+
+            if (!res) return fail('网络异常');
+            if (res.code !== 0) return fail(res.message || '卡片不存在');
+
+            $('icon').src = res.icon || '';
+            $('title').textContent = res.title || '';
+            $('desc').textContent = res.description || '';
+            $('card').hidden = false;
+
+            const share = () => {
+                let tries = 0;
+
+                const timer = setInterval(() => {
+                    if (!(window.JSBridge && window.JSBridge.call)) {
+                        if (++tries > 40) clearInterval(timer);
+                        return;
+                    }
+                    clearInterval(timer);
+
+                    JSBridge.call('share', {
+                        platform: 'share_native',
+                        title: res.title,
+                        desc: res.description,
+                        url: res.share_url || location.href,
+                        innerUrl: res.share_url || location.href,
+                        image: res.icon
+                    });
+
+                    fetch(`${API}/api/share/shared`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: `code=${encodeURIComponent(code)}`
+                    }).catch(() => {});
+                }, 250);
+            };
+
+            $('btn').onclick = share;
+            share();
+        })();
+    </script>
+</body>
+</html>
